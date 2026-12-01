@@ -66,3 +66,10 @@ class SpecimenInput(Input):
 
 class HandoffInput(Input):
     witness_ref: Code
+
+
+class BlotCorrectionInput(Input):
+    density: float = Field(ge=.05, le=3)
+    tint_angle: float = Field(ge=0, le=360)
+    spread_mm: float = Field(gt=0, le=50)
+    edge_mm: float = Field(gt=0, le=150)

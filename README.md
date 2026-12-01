@@ -32,6 +32,15 @@ docker compose exec -T backend python -m scripts.seed_demo
 
 `GET /repair-intake` 查实物和封袋，`POST /blot-cluster-jobs` 计算待排组，`GET /jobs/{id}` 查任务。通过 `/rinse-batches` 指定样斑和台架，用 `/rinse-batches/{code}/members/{speckle}/specimens` 复验，主管在 `/rinse-batches/{code}/handoff` 签交接。
 
+## 抄读更正与分组作废
+
+光学台抄错读数时，操作员可对**尚未上架**的墨斑提交 `POST /repair-pens/{code}/blot-correction`，系统留痕旧值与新值（`blot_corrections`），`GET /blot-corrections?code=` 可查。规则：
+
+- 只要拟合作业的训练数据用过这条读数，作业整体置为 `invalidated` 并记录作废原因；同一份数据上跑过的每一次拟合都作废，哪怕要上架的是另一支笔。排架前必须重新跑聚类（`GET /jobs/{id}` 返回 `status`、`error`、`invalidated_at`）。
+- 出组前（作业仍在排队）收到更正：旧读数对应的分组结果不会产生，排队作业随后直接用新读数拟合；已经用旧读数算完的分组同样作废。
+- 并发冲突以排架为准：同一支笔的墨斑一旦进入 `rinse_members`，更正请求退回 409，复测阈值仍按原读数计算。
+- 已开的架不拆，照常复测、签交接；没用过错读数的分组不受影响，重跑后即可继续上架。作废只拦截基于该分组的新开架请求（`POST /rinse-batches`）。
+
 | 组件 | 职责 |
 |---|---|
 | Python 3.12 / FastAPI | 接修、隔离、编排和验收 |
@@ -45,6 +54,6 @@ docker compose exec -T backend python -m scripts.seed_demo
 
 ## 分组
 
-墨密、色角正余弦、渗透宽度和轮廓长标准化后，使用 Ward 凝聚聚类拟合待洗样斑。按组内中位渗透宽度赋稳定编号，记录训练 SHA-256 及最后合并距离。至少需要六件与足够差异；聚类只是编架条件。年代、墨类、封袋、台架容量独立检验。复测以原斑四分之一和 0.08 两者中较严的阈值判定。
+墨密、色角正余弦、渗透宽度和轮廓长标准化后，使用 Ward 凝聚聚类拟合待洗样斑。按组内中位渗透宽度赋稳定编号，记录训练 SHA-256 及最后合并距离。至少需要六件与足够差异；聚类只是编架条件。年代、墨类、封袋、台架容量独立检验。复测以原斑四分之一和 0.08 两者中较严的阈值判定。抄读更正会把受影响的拟合置为 `invalidated`，迁移 040 定义作废字段与更正留痕表。
 
 `backend/domain/` 含接修、聚类、兼容和复测，`backend/migrations/` 定义实物状态。 `Era`、`InkFamily`、`WashResult` 定义于 `domain/contracts.py` 与迁移 010/030。MIT License，见 [LICENSE](LICENSE)。

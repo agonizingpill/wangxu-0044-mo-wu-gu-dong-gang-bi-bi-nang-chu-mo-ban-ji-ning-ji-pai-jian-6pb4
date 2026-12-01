@@ -3,8 +3,8 @@ from fastapi import APIRouter, Depends
 
 from core.access import allow
 from core.db import transaction
-from domain import bench_jobs, repair_intake, residue_seals, speckle_scans
-from domain.contracts import ClusterInput, PenInput, ScanInput, SealInput
+from domain import bench_jobs, blot_corrections, repair_intake, residue_seals, speckle_scans
+from domain.contracts import BlotCorrectionInput, ClusterInput, PenInput, ScanInput, SealInput
 
 router = APIRouter(tags=["古笔接修与墨斑分组"])
 
@@ -37,3 +37,15 @@ def seal(code: str, body: SealInput, actor=Depends(allow("operator", "admin"))):
 def cluster(body: ClusterInput, _actor=Depends(allow("operator", "admin"))):
     with transaction() as conn:
         return bench_jobs.submit(conn, body.cluster_count)
+
+
+@router.post("/repair-pens/{code}/blot-correction", status_code=201)
+def correct(code: str, body: BlotCorrectionInput, actor=Depends(allow("operator", "admin"))):
+    with transaction() as conn:
+        return blot_corrections.correct(conn, code, body, actor["username"])
+
+
+@router.get("/blot-corrections")
+def corrections(code: str | None = None, _actor=Depends(allow())):
+    with transaction() as conn:
+        return {"corrections": blot_corrections.history(conn, code)}

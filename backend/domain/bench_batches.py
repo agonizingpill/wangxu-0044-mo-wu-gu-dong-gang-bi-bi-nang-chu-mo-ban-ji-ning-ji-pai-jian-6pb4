@@ -3,7 +3,6 @@ from core.errors import DomainError
 from domain.bench_jobs import find_cluster
 from domain.rinse_compatibility import validate
 
-
 def open_batch(conn, body, actor):
     bench = conn.execute(
         "SELECT * FROM rinse_benches WHERE code=%s FOR UPDATE", (body.bench,),
@@ -46,6 +45,8 @@ def get(conn, code, lock=False):
 
 
 def edit(conn, code):
+    # An opened rack keeps its physical evidence: a later correction voids the grouping
+    # for future racking, but this batch still runs its witness cards and handoff.
     batch = get(conn, code, lock=True)
     if conn.execute("SELECT 1 FROM bench_handoffs WHERE batch=%s", (code,)).fetchone():
         raise DomainError(409, "This signed rinse batch is sealed")

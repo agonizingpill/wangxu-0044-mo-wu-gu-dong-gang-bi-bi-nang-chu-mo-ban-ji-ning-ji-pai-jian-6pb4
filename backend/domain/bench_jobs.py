@@ -14,8 +14,17 @@ def analyze(conn, count):
 
 
 def find_cluster(conn, job_id, speckles):
-    task = conn.execute("SELECT kind,status,result FROM jobs WHERE id=%s", (job_id,)).fetchone()
-    if not task or task["kind"] != "cluster_pen_blot_queue" or task["status"] != "succeeded":
+    task = conn.execute(
+        "SELECT kind,status,result,error FROM jobs WHERE id=%s", (job_id,),
+    ).fetchone()
+    if not task or task["kind"] != "cluster_pen_blot_queue":
+        raise DomainError(409, "Complete an optical grouping before planning a rinse")
+    if task["status"] == "invalidated":
+        raise DomainError(
+            409,
+            f"This optical grouping is void and must be rerun before racking: {task['error']}",
+        )
+    if task["status"] != "succeeded":
         raise DomainError(409, "Complete an optical grouping before planning a rinse")
     for group in task["result"]["groups"]:
         if set(speckles) <= set(group["speckles"]):

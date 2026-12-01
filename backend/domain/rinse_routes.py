@@ -19,7 +19,11 @@ def open_batch(body: BatchInput, actor=Depends(allow("operator", "admin"))):
 def dossier(code: str, _actor=Depends(allow())):
     with transaction() as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-        return {"batch": bench_batches.get(conn, code), "rack": clearance_cards.latest(conn, code),
+        batch = bench_batches.get(conn, code)
+        grouping = conn.execute(
+            "SELECT id,status,error,invalidated_at FROM jobs WHERE id=%s", (batch["cluster_job"],),
+        ).fetchone()
+        return {"batch": batch, "grouping": grouping, "rack": clearance_cards.latest(conn, code),
                 "handoff": bench_handoffs.for_batch(conn, code)}
 
 
